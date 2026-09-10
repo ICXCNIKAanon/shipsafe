@@ -300,8 +300,13 @@ export const PROMPT_INJECTION_PATTERNS: ThreatPattern[] = [
     detect: (content: string) => {
       // Find all URLs
       const urls = content.match(/https?:\/\/[^\s'")\]]+/gi) || [];
-      const safeHosts = /github\.com|npmjs\.com|anthropic\.com|claude\.ai|vercel\.com|shipsafe\.org|docs\.|stackoverflow\.com|developer\./i;
-      return urls.some(url => !safeHosts.test(url));
+      const safeDomains = ['github.com', 'npmjs.com', 'anthropic.com', 'claude.ai', 'vercel.com', 'shipsafe.org', 'stackoverflow.com'];
+      return urls.some(url => {
+        try {
+          const hostname = new URL(url).hostname.toLowerCase();
+          return !safeDomains.some(domain => hostname === domain || hostname.endsWith(`.${domain}`));
+        } catch { return true; }
+      });
     },
   },
 ];
@@ -668,12 +673,23 @@ export async function scanEnvironment(
     }
   }
 
+  // Local settings can define hooks too (and commonly stay out of git).
+  const localSettingsJson = join(projectDir, '.claude', 'settings.local.json');
+  const localSettingsContent = await readFileSafe(localSettingsJson);
+  if (localSettingsContent) {
+    if (!scannedHooksFile) scannedHooksFile = localSettingsJson;
+    try { threats.push(...scanHooks(JSON.parse(localSettingsContent), localSettingsJson)); }
+    catch { /* Invalid JSON cannot define executable hooks. */ }
+  }
+
   // ── 3. Scan CLAUDE.md files for prompt injection ──
 
-  const claudeMdPaths = [
+  const claudeMdPaths = [...new Set([
     join(projectDir, 'CLAUDE.md'),
+    join(projectDir, 'AGENTS.md'),
     join(home, 'CLAUDE.md'),
-  ];
+    join(home, '.claude', 'CLAUDE.md'),
+  ])];
 
   for (const mdPath of claudeMdPaths) {
     const mdContent = await readFileSafe(mdPath);
@@ -708,6 +724,19 @@ export async function scanEnvironment(
       if (skillContent) {
         scannedSkillFiles.push(skillPath);
         threats.push(...runPatterns(skillContent, SKILL_THREAT_PATTERNS, skillPath));
+      }
+    }
+  }
+
+  // Modern Claude skills are <scope>/.claude/skills/<name>/SKILL.md.
+  for (const root of new Set([home, projectDir])) {
+    const skillsRoot = join(root, '.claude', 'skills');
+    for (const name of await listDir(skillsRoot)) {
+      const skillPath = join(skillsRoot, name, 'SKILL.md');
+      const content = await readFileSafe(skillPath);
+      if (content) {
+        scannedSkillFiles.push(skillPath);
+        threats.push(...runPatterns(content, [...SKILL_THREAT_PATTERNS, ...PROMPT_INJECTION_PATTERNS], skillPath));
       }
     }
   }

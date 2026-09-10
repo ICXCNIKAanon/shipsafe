@@ -6,11 +6,7 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     pool: 'forks',
-    poolOptions: {
-      forks: {
-        maxForks: 2, // Limit workers to prevent memory exhaustion (patterns.ts is 13k+ lines)
-      },
-    },
+    maxWorkers: 2, // Bound memory for the large built-in rule corpus.
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

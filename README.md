@@ -7,7 +7,7 @@ Security scanning for developers who ship fast.
 
 ## What it does
 
-ShipSafe catches vulnerabilities, hardcoded secrets, and dangerous dependencies before they reach production. It ships with 1,266 detection rules (1,062 vulnerability + 174 secret + 30 environment threat patterns), requires zero configuration, and works with Claude Code, Cursor, Windsurf, Copilot, Cline, and any AI coding tool. Every scan runs in pure TypeScript with no external binary dependencies.
+ShipSafe helps detect vulnerabilities, hardcoded secrets, and dangerous dependencies before they reach production. It ships with 1,266 detection rules (1,062 vulnerability + 174 secret + 30 environment threat patterns), requires zero configuration, and works with Claude Code, Cursor, Windsurf, Copilot, Cline, and any AI coding tool. Built-in scans run in TypeScript; installed Semgrep, Gitleaks, and Trivy can add coverage. Detection rules are heuristics, not a guarantee that a project is secure.
 
 ## Quick Start
 
@@ -19,11 +19,28 @@ That's it. One command installs the CLI, the MCP server for AI assistants, and a
 
 ShipSafe is designed for active development — it catches issues as you write code, not after the fact. For existing codebases, run `shipsafe baseline` to snapshot current findings and only see new issues going forward.
 
+## Run your first scan
+
+Requires Node.js 20 or later. In your project directory:
+
+```bash
+shipsafe scan --scope all
+shipsafe scan-environment
+```
+
+The default `shipsafe scan` scope is staged files. Use `--scope all` to assess the current project. `--json` emits a JSON report; high or critical findings set a nonzero exit status. If a required scanner fails, the command reports an incomplete scan instead of a clean grade. A baseline suppresses reviewed findings; it does not fix them.
+
+## Privacy and scan limits
+
+CLI source analysis runs locally. Dependency advisory checks send dependency information to npm, and optional monitoring and licensing contact their configured services. The separate [web scanner](https://shipsafe.org/scan) processes submitted text and public repositories on a server. Use the CLI for confidential source code and secrets.
+
+Scans can miss issues and report false positives. Generated files, configured exclusions, large files, and some file types are skipped. Review results alongside tests and code review before deployment. Hooks can be bypassed and cannot replace runtime access controls.
+
 ## What it catches
 
 - **1,062 vulnerability patterns** -- SQL injection, prompt injection, XSS, command injection, path traversal, SSRF, CSRF, prototype pollution, insecure cryptography, insecure deserialization, authentication issues, and more
 - **174 secret patterns** -- AWS keys, GCP service accounts, Azure tokens, GitHub PATs, Stripe keys, database URLs, JWTs, private keys, OAuth secrets, and dozens more -- with Shannon entropy validation to reduce false positives
-- **30 environment threat patterns** -- prompt injection in CLAUDE.md, malicious MCP server configs, dangerous hooks, skill file manipulation, obfuscated instructions, credential theft, reverse shells
+- **30 environment threat patterns** -- prompt injection in CLAUDE.md and AGENTS.md, malicious MCP server configs, project-local hooks, SKILL.md and legacy command file manipulation, obfuscated instructions, credential theft, reverse shells
 - **Dependency vulnerabilities** -- deprecated packages, known CVEs, typosquatting detection, maintenance status checks
 
 ## How it works
@@ -69,7 +86,7 @@ src/generated/
 config/legacy-secrets.ts
 ```
 
-ShipSafe also respects your `.gitignore` and always skips `node_modules`, `dist`, `.git`, and `coverage` by default.
+Local project scans also respect your `.gitignore` and skip generated directories such as `node_modules`, `dist`, `.git`, and `coverage` by default. Remote `shipsafe audit` scans remove symlinks and repository-authored ignore files from their temporary checkout so an untrusted repository cannot redirect reads or hide findings through those files.
 
 ## Configuration
 

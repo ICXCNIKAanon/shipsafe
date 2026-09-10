@@ -924,7 +924,7 @@ const RULES: PatternRule[] = [
       // Detect import of child_process and usage with variable inputs
       if (/require\s*\(\s*['"]child_process['"]\s*\)/.test(line)) return false; // just the import, not a finding
       // exec(someVariable) — not a string literal
-      if (!/\bexec\s*\(\s*[a-zA-Z_$][a-zA-Z0-9_$]*\s*[,)]/.test(line)) return false;
+      if (!/\bexec(?:Sync)?\s*\(\s*[a-zA-Z_$][a-zA-Z0-9_$]*(?:\s*(?:\?\.|\.)\s*[a-zA-Z_$][a-zA-Z0-9_$]*|\s*\[[^\]\r\n]+\])*\s*[,)]/.test(line)) return false;
       if (/\bexec\s*\(\s*(?:"|'|`)/.test(line)) return false;
       // Exclude RegExp.exec() — look for regex-related patterns before .exec(
       // e.g., /pattern/.exec(str), someRegex.exec(str), pattern.exec(str)
@@ -9814,8 +9814,8 @@ const RULES: PatternRule[] = [
     skipCommentsAndStrings: false,
     skipTestFiles: true,
     detect: (line, ctx) => {
-      if (!/\bFROM\b/.test(line)) return false;
-      if (!/\bFROM\s+\w/.test(line)) return false;
+      // Docker directives begin a line; SQL FROM clauses inside strings are not Dockerfiles.
+      if (!/^\s*FROM\s+[\w$]/.test(line)) return false;
       return !/\bUSER\b/.test(ctx.fileContent);
     },
   },

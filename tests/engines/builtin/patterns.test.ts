@@ -3744,3 +3744,24 @@ describe('AST context: exec() RegExp suppression', () => {
     expect(hasRule(findings, 'CMD_INJECTION_EXEC_CONCAT')).toBe(false);
   });
 });
+
+
+describe('Shell command input expressions', () => {
+  it.each(['exec(req.query.cmd)', 'execSync(req.body.command)', 'exec(req.query["cmd"])', 'exec(req.query?.cmd)'])('detects direct request input: %s', async expression => {
+    const findings = await scanCode(`import { exec, execSync } from "node:child_process";\n${expression};`, 'request-handler.ts');
+    expect(hasRule(findings, 'CMD_INJECTION_CHILD_PROCESS')).toBe(true);
+  });
+  it('does not flag a regular-expression method with request input', async () => {
+    const findings = await scanCode('import { exec } from "node:child_process";\nconst pattern = /word/;\npattern.exec(req.query.value);', 'regex-handler.ts');
+    expect(hasRule(findings, 'CMD_INJECTION_CHILD_PROCESS')).toBe(false);
+  });
+});
+
+
+describe('Infrastructure rule context', () => {
+  it('does not classify a SQL FROM clause as a Docker instruction', async () => {
+    const findings = await scanCode('pool.query("SELECT * FROM users WHERE id = " + userId, cb);', 'query-handler.ts');
+    expect(hasRule(findings, 'DOCKER_RUN_AS_ROOT')).toBe(false);
+    expect(hasRule(findings, 'SQL_INJECTION_CONCAT')).toBe(true);
+  });
+});

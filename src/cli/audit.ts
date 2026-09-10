@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os';
 import chalk from 'chalk';
 import type { Finding, Severity, SecurityScore } from '../types.js';
 import { SEVERITY_ORDER } from '../constants.js';
+import { prepareAuditCheckout } from './audit-safety.js';
 import {
   runPatterns as runEnvironmentPatterns,
   MCP_THREAT_PATTERNS,
@@ -587,6 +588,7 @@ export async function handleAuditAction(
   try {
     // 3. Clone the repo
     await gitClone(url, cloneDir);
+    await prepareAuditCheckout(cloneDir);
 
     if (!options.json) {
       console.log(chalk.dim('  Scanning for security issues...'));

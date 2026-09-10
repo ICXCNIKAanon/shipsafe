@@ -122,6 +122,15 @@ export async function runPatternEngine(options: PatternEngineOptions): Promise<S
 
   const results = await Promise.allSettled(scannerPromises);
 
+  // Required built-in engines must finish before a scan can receive a grade.
+  // Optional external engines still contribute findings when available.
+  const requiredNames = ['secret scanner', 'vulnerability scanner', 'dependency scanner'];
+  for (let i = 0; i < requiredNames.length; i++) {
+    if (results[i].status === 'rejected') {
+      throw new Error(`ShipSafe ${requiredNames[i]} failed; scan incomplete. No security grade was produced.`);
+    }
+  }
+
   // 5. Merge all findings into single array
   const findings: Finding[] = [];
   for (const result of results) {
@@ -146,7 +155,7 @@ export async function runPatternEngine(options: PatternEngineOptions): Promise<S
   // 5c. Run graph engine (optional — failures are non-fatal)
   if (isGraphEngineAvailable()) {
     try {
-      const graphResult = await runGraphEngine({ targetPath, scope });
+      const graphResult = await runGraphEngine({ targetPath, scope, stagedFiles });
       findings.push(...graphResult.findings);
     } catch {
       // Graph engine failure is non-fatal

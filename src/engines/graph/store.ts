@@ -9,6 +9,7 @@ import type {
 // ── Public types ──
 
 export interface GraphFunction {
+  params?: string[];
   id: string;
   name: string;
   filePath: string;
@@ -151,6 +152,7 @@ export async function createGraphStore(_dbPath?: string): Promise<GraphStore> {
           startLine: fn.startLine,
           endLine: fn.endLine,
           isAsync: fn.isAsync,
+          params: fn.params,
           isExported: fn.isExported,
           className: fn.className ?? '',
         };

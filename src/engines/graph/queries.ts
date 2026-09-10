@@ -90,10 +90,13 @@ function isEntryPoint(fn: GraphFunction): boolean {
   }
 
   // Server actions: files in /actions/ directory or function names containing 'action'
-  if (fn.filePath.includes('/actions/') || fn.name.toLowerCase().includes('action')) return true;
+  if (fn.filePath.includes('/actions/')) return true;
+  if (/(?:^|\/)[^/]*actions?\.[cm]?[jt]sx?$/.test(fn.filePath) && /action/i.test(fn.name)) return true;
 
   // Express/Fastify handler patterns (handle*, route*, controller*, endpoint*)
-  if (ENTRY_POINT_PATTERNS.some((p) => fn.name.toLowerCase().includes(p))) return true;
+  const hasRequestParameter = fn.params?.some(param => /^(?:req|request|res|response|ctx|context|event)\b/.test(param));
+  const routeLocation = /(?:^|\/)(?:routes?|controllers?|endpoints?|api)(?:\/|\.)/.test(fn.filePath);
+  if (ENTRY_POINT_PATTERNS.some((p) => fn.name.toLowerCase().includes(p)) && (hasRequestParameter || routeLocation)) return true;
 
   // Don't treat random exported async functions as entry points
   return false;
@@ -133,11 +136,6 @@ function isValidator(name: string): boolean {
 
 function isSink(name: string, receiver?: string): boolean {
   return classifySink(name, receiver) !== null;
-}
-
-function isHandlerLike(name: string): boolean {
-  const nameLower = name.toLowerCase();
-  return ENTRY_POINT_PATTERNS.some((p) => nameLower.includes(p));
 }
 
 // ── findAttackPaths ──
@@ -279,7 +277,7 @@ export async function findMissingAuth(store: GraphStore): Promise<MissingAuthRes
 
   for (const fn of allFunctions) {
     // Only check endpoint-like functions (handler/route/controller/api pattern AND async)
-    if (!fn.isExported || !fn.isAsync || !isHandlerLike(fn.name)) continue;
+    if (!fn.isExported || !fn.isAsync || !isEntryPoint(fn)) continue;
 
     // Check if any function in the call chain (callees) has 'auth' in the name
     const callees = await store.getCallees(fn.name, 10);

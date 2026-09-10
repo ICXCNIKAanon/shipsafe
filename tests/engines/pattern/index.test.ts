@@ -52,6 +52,8 @@ import { checkSemgrepInstalled, runSemgrep } from '../../../src/engines/pattern/
 import { checkGitleaksInstalled, runGitleaks } from '../../../src/engines/pattern/gitleaks.js';
 import { checkTrivyInstalled, runTrivy } from '../../../src/engines/pattern/trivy.js';
 import { execFile } from 'node:child_process';
+import { scanSecrets } from '../../../src/engines/builtin/secrets.js';
+import { scanPatterns } from '../../../src/engines/builtin/patterns.js';
 
 const mockedRunSemgrep = vi.mocked(runSemgrep);
 const mockedRunGitleaks = vi.mocked(runGitleaks);
@@ -338,6 +340,11 @@ describe('runPatternEngine', () => {
 
     expect(result.scan_duration_ms).toBeTypeOf('number');
     expect(result.scan_duration_ms).toBeGreaterThanOrEqual(0);
+  });
+
+  it.each([['secrets', scanSecrets], ['patterns', scanPatterns]])('does not issue a clean grade if the required %s scanner fails', async (_, scanner) => {
+    vi.mocked(scanner).mockRejectedValueOnce(new Error('scanner crashed'));
+    await expect(runPatternEngine({ targetPath: '/project', scope: 'all' })).rejects.toThrow('scan incomplete');
   });
 
   it('handles scanner promise rejection gracefully', async () => {

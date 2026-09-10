@@ -1,3 +1,6 @@
+import { resolve } from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import type { Finding, ScanScope } from '../../types.js';
 import { initParser, parseProject } from './parser.js';
 import { createGraphStore } from './store.js';
@@ -39,15 +42,31 @@ export function isGraphEngineAvailable(): boolean {
 export async function runGraphEngine(options: {
   targetPath: string;
   scope: ScanScope;
+  stagedFiles?: string[];
 }): Promise<GraphEngineResult> {
   const startTime = Date.now();
   const { targetPath } = options;
+  let selectedFiles: string[] | undefined;
+  if (options.scope === 'staged') {
+    selectedFiles = options.stagedFiles;
+    if (!selectedFiles) {
+      const { stdout } = await promisify(execFile)('git', ['diff', '--cached', '--name-only', '-z'], {cwd: targetPath});
+      selectedFiles = stdout.split('\0').filter(Boolean);
+    }
+  } else if (options.scope.startsWith('file:')) {
+    selectedFiles = [options.scope.slice(5)];
+  }
+  const selected = selectedFiles ? new Set(selectedFiles.map(file => resolve(targetPath, file))) : undefined;
+  const inScope = (file: string) => !selected || selected.has(resolve(targetPath, file));
 
   // 1. Initialize the parser
   await initParser();
 
   // 2. Parse project files
   const parsedFiles = await parseProject(targetPath);
+  // Keep the complete graph for context, but report only paths affected by selected files.
+  const changedFunctionNames = new Set(parsedFiles.filter(file => inScope(file.filePath)).flatMap(file => file.functions.map(fn => fn.name)));
+  const pathInScope = (path: string[]) => !selected || path.some(name => changedFunctionNames.has(name));
 
   // 3. Create an in-memory graph store (no temp directories needed)
   const store = await createGraphStore();
@@ -62,7 +81,8 @@ export async function runGraphEngine(options: {
     const totalCallEdges = parsedFiles.reduce((sum, f) => sum + f.callSites.length, 0);
 
     // 6. Run all security queries
-    const attackPaths = await findAttackPaths(store);
+    const attackPaths = (await findAttackPaths(store)).filter(path =>
+      inScope(path.entryPoint.filePath) || inScope(path.sink.filePath) || pathInScope(path.path));
 
     // Find blast radius for any known-vulnerable functions (sinks)
     const sinkNames = new Set<string>();
@@ -77,7 +97,13 @@ export async function runGraphEngine(options: {
       blastRadiusResults.push(br);
     }
 
-    const missingAuth = await findMissingAuth(store);
+    const allMissingAuth = await findMissingAuth(store);
+    const missingAuth = [];
+    for (const finding of allMissingAuth) {
+      if (inScope(finding.endpoint.filePath) || (await store.getCallees(finding.endpoint.name, 10)).some(fn => inScope(fn.filePath))) {
+        missingAuth.push(finding);
+      }
+    }
 
     // 7. Convert query results to findings
     const findings = queryResultsToFindings(attackPaths, blastRadiusResults, missingAuth);
@@ -86,7 +112,8 @@ export async function runGraphEngine(options: {
     const dataFlows = await findDataFlows(store);
     let dfIdCounter = 0;
     for (const flow of dataFlows) {
-      if (flow.hasSanitization) continue; // sanitized flows are not findings
+      if (flow.hasSanitization) continue;
+      if (!inScope(flow.source.filePath) && !inScope(flow.sink.filePath) && !pathInScope(flow.path)) continue; // sanitized flows are not findings
 
       dfIdCounter++;
       const severity =

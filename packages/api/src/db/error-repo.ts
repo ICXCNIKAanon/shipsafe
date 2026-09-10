@@ -86,11 +86,11 @@ export function dbGetErrors(
     });
 }
 
-export function dbResolveError(errorId: string): boolean {
+export function dbResolveError(projectId: string, errorId: string): boolean {
   const db = getDatabase();
   const result = db
-    .prepare(`UPDATE errors SET status = 'resolved' WHERE id = ?`)
-    .run(errorId);
+    .prepare(`UPDATE errors SET status = 'resolved' WHERE project_id = ? AND id = ?`)
+    .run(projectId, errorId);
   return result.changes > 0;
 }
 

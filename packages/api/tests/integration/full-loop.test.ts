@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createDatabase, closeDatabase } from '../../src/db/database.js';
-import app from '../../src/index.js';
+import { authorizedRequest, configureTestAccess } from '../helpers/project-access.js';
 
 describe('full error loop (integration)', () => {
   beforeEach(() => {
     createDatabase(':memory:');
+    configureTestAccess();
   });
 
   afterEach(() => {
@@ -13,7 +14,7 @@ describe('full error loop (integration)', () => {
 
   it('ingest → query → verify status', async () => {
     // 1. Ingest an error event
-    const ingestRes = await app.request('/v1/events', {
+    const ingestRes = await authorizedRequest('/v1/events', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Project-ID': 'proj-1' },
       body: JSON.stringify({
@@ -39,7 +40,7 @@ describe('full error loop (integration)', () => {
     expect(ingestData.processed).toBe(1);
 
     // 2. Query errors for the project
-    const errorsRes = await app.request('/v1/errors/proj-1');
+    const errorsRes = await authorizedRequest('/v1/errors/proj-1');
     expect(errorsRes.status).toBe(200);
     const errorsData = await errorsRes.json();
     expect(errorsData.count).toBe(1);
@@ -48,7 +49,7 @@ describe('full error loop (integration)', () => {
     const errorId = errorsData.errors[0].id;
 
     // 3. Check error status
-    const statusRes = await app.request(`/v1/errors/proj-1/${errorId}/status`);
+    const statusRes = await authorizedRequest(`/v1/errors/proj-1/${errorId}/status`);
     expect(statusRes.status).toBe(200);
     const statusData = await statusRes.json();
     expect(statusData.status).toBe('recurring');

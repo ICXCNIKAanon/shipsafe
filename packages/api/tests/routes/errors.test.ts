@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createDatabase, closeDatabase } from '../../src/db/database.js';
-import app from '../../src/index.js';
+import { authorizedRequest, configureTestAccess } from '../helpers/project-access.js';
 import { dbStoreError } from '../../src/db/error-repo.js';
 import type { ProcessedError } from '../../src/types.js';
 
@@ -27,6 +27,7 @@ function makeProcessedError(overrides: Partial<ProcessedError> = {}): ProcessedE
 describe('GET /v1/errors/:projectId', () => {
   beforeEach(() => {
     createDatabase(':memory:');
+    configureTestAccess();
   });
 
   afterEach(() => {
@@ -39,7 +40,7 @@ describe('GET /v1/errors/:projectId', () => {
     dbStoreError(error1);
     dbStoreError(error2);
 
-    const res = await app.request('/v1/errors/proj_test');
+    const res = await authorizedRequest('/v1/errors/proj_test');
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -54,7 +55,7 @@ describe('GET /v1/errors/:projectId', () => {
     dbStoreError(makeProcessedError({ severity: 'critical' }));
     dbStoreError(makeProcessedError({ severity: 'low', title: 'SyntaxError: unexpected token' }));
 
-    const res = await app.request('/v1/errors/proj_test?severity=critical');
+    const res = await authorizedRequest('/v1/errors/proj_test?severity=critical');
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -66,7 +67,7 @@ describe('GET /v1/errors/:projectId', () => {
     dbStoreError(makeProcessedError({ status: 'open' }));
     dbStoreError(makeProcessedError({ status: 'resolved', title: 'Resolved error' }));
 
-    const res = await app.request('/v1/errors/proj_test?status=all');
+    const res = await authorizedRequest('/v1/errors/proj_test?status=all');
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -74,7 +75,7 @@ describe('GET /v1/errors/:projectId', () => {
   });
 
   it('returns empty array for unknown project', async () => {
-    const res = await app.request('/v1/errors/proj_unknown');
+    const res = await authorizedRequest('/v1/errors/proj_unknown');
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -87,7 +88,7 @@ describe('GET /v1/errors/:projectId', () => {
     dbStoreError(makeProcessedError({ status: 'open' }));
     dbStoreError(makeProcessedError({ status: 'resolved', title: 'Resolved error' }));
 
-    const res = await app.request('/v1/errors/proj_test');
+    const res = await authorizedRequest('/v1/errors/proj_test');
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -96,7 +97,7 @@ describe('GET /v1/errors/:projectId', () => {
   });
 
   it('returns 400 for invalid severity parameter', async () => {
-    const res = await app.request('/v1/errors/proj_test?severity=invalid');
+    const res = await authorizedRequest('/v1/errors/proj_test?severity=invalid');
     expect(res.status).toBe(400);
 
     const body = await res.json();
@@ -104,7 +105,7 @@ describe('GET /v1/errors/:projectId', () => {
   });
 
   it('returns 400 for invalid status parameter', async () => {
-    const res = await app.request('/v1/errors/proj_test?status=bogus');
+    const res = await authorizedRequest('/v1/errors/proj_test?status=bogus');
     expect(res.status).toBe(400);
 
     const body = await res.json();
@@ -113,14 +114,14 @@ describe('GET /v1/errors/:projectId', () => {
 
   it('accepts all valid severity values', async () => {
     for (const sev of ['all', 'critical', 'high', 'medium', 'low']) {
-      const res = await app.request(`/v1/errors/proj_test?severity=${sev}`);
+      const res = await authorizedRequest(`/v1/errors/proj_test?severity=${sev}`);
       expect(res.status).toBe(200);
     }
   });
 
   it('accepts all valid status values', async () => {
     for (const status of ['open', 'resolved', 'all']) {
-      const res = await app.request(`/v1/errors/proj_test?status=${status}`);
+      const res = await authorizedRequest(`/v1/errors/proj_test?status=${status}`);
       expect(res.status).toBe(200);
     }
   });

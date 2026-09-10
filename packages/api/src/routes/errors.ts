@@ -1,4 +1,5 @@
 import { Hono } from 'hono';
+import { projectAccess } from '../middleware/project-access.js';
 import { dbGetErrors } from '../db/error-repo.js';
 
 export const errorRoutes = new Hono();
@@ -6,8 +7,9 @@ export const errorRoutes = new Hono();
 const VALID_SEVERITIES = new Set(['all', 'critical', 'high', 'medium', 'low']);
 const VALID_STATUSES = new Set(['open', 'resolved', 'all']);
 
-errorRoutes.get('/errors/:projectId', (c) => {
+errorRoutes.get('/errors/:projectId', projectAccess, (c) => {
   const projectId = c.req.param('projectId');
+  if (!projectId) return c.json({ error: 'A project ID is required.' }, 400);
   const severity = c.req.query('severity');
   const status = c.req.query('status') ?? 'open';
 

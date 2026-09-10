@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createDatabase, closeDatabase } from '../../src/db/database.js';
-import app from '../../src/index.js';
+import { authorizedRequest, configureTestAccess } from '../helpers/project-access.js';
 import { dbGetSourceMap } from '../../src/db/sourcemap-repo.js';
 
 describe('POST /v1/sourcemaps', () => {
   beforeEach(() => {
     createDatabase(':memory:');
+    configureTestAccess();
   });
 
   afterEach(() => {
@@ -20,7 +21,7 @@ describe('POST /v1/sourcemaps', () => {
       source_map: '{"version":3,"sources":["main.ts"]}',
     };
 
-    const res = await app.request('/v1/sourcemaps', {
+    const res = await authorizedRequest('/v1/sourcemaps', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -39,7 +40,7 @@ describe('POST /v1/sourcemaps', () => {
   });
 
   it('rejects missing project_id with 400', async () => {
-    const res = await app.request('/v1/sourcemaps', {
+    const res = await authorizedRequest('/v1/sourcemaps', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -55,7 +56,7 @@ describe('POST /v1/sourcemaps', () => {
   });
 
   it('rejects missing release with 400', async () => {
-    const res = await app.request('/v1/sourcemaps', {
+    const res = await authorizedRequest('/v1/sourcemaps', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -71,7 +72,7 @@ describe('POST /v1/sourcemaps', () => {
   });
 
   it('rejects missing file_path with 400', async () => {
-    const res = await app.request('/v1/sourcemaps', {
+    const res = await authorizedRequest('/v1/sourcemaps', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -87,7 +88,7 @@ describe('POST /v1/sourcemaps', () => {
   });
 
   it('rejects missing source_map with 400', async () => {
-    const res = await app.request('/v1/sourcemaps', {
+    const res = await authorizedRequest('/v1/sourcemaps', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -106,6 +107,7 @@ describe('POST /v1/sourcemaps', () => {
 describe('POST /v1/sourcemaps/batch', () => {
   beforeEach(() => {
     createDatabase(':memory:');
+    configureTestAccess();
   });
 
   afterEach(() => {
@@ -123,7 +125,7 @@ describe('POST /v1/sourcemaps/batch', () => {
       ],
     };
 
-    const res = await app.request('/v1/sourcemaps/batch', {
+    const res = await authorizedRequest('/v1/sourcemaps/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
@@ -148,7 +150,7 @@ describe('POST /v1/sourcemaps/batch', () => {
   });
 
   it('rejects missing project_id with 400', async () => {
-    const res = await app.request('/v1/sourcemaps/batch', {
+    const res = await authorizedRequest('/v1/sourcemaps/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -163,7 +165,7 @@ describe('POST /v1/sourcemaps/batch', () => {
   });
 
   it('rejects missing release with 400', async () => {
-    const res = await app.request('/v1/sourcemaps/batch', {
+    const res = await authorizedRequest('/v1/sourcemaps/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -178,7 +180,7 @@ describe('POST /v1/sourcemaps/batch', () => {
   });
 
   it('rejects missing source_maps with 400', async () => {
-    const res = await app.request('/v1/sourcemaps/batch', {
+    const res = await authorizedRequest('/v1/sourcemaps/batch', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({

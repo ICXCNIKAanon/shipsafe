@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { createDatabase, closeDatabase } from '../../src/db/database.js';
-import app from '../../src/index.js';
+import { authorizedRequest, configureTestAccess } from '../helpers/project-access.js';
 import { dbStoreError } from '../../src/db/error-repo.js';
 import type { ProcessedError } from '../../src/types.js';
 
@@ -28,6 +28,7 @@ function makeProcessedError(overrides: Partial<ProcessedError> = {}): ProcessedE
 describe('GET /v1/errors/:projectId/:errorId/status', () => {
   beforeEach(() => {
     createDatabase(':memory:');
+    configureTestAccess();
   });
 
   afterEach(() => {
@@ -38,7 +39,7 @@ describe('GET /v1/errors/:projectId/:errorId/status', () => {
     const error = makeProcessedError({ status: 'open', occurrences: 5 });
     dbStoreError(error);
 
-    const res = await app.request(`/v1/errors/proj_test/${error.id}/status`);
+    const res = await authorizedRequest(`/v1/errors/proj_test/${error.id}/status`);
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -54,7 +55,7 @@ describe('GET /v1/errors/:projectId/:errorId/status', () => {
     const error = makeProcessedError({ status: 'resolved', last_seen: lastSeen });
     dbStoreError(error);
 
-    const res = await app.request(`/v1/errors/proj_test/${error.id}/status`);
+    const res = await authorizedRequest(`/v1/errors/proj_test/${error.id}/status`);
     expect(res.status).toBe(200);
 
     const body = await res.json();
@@ -66,7 +67,7 @@ describe('GET /v1/errors/:projectId/:errorId/status', () => {
   });
 
   it('returns 404 for unknown error ID', async () => {
-    const res = await app.request('/v1/errors/proj_test/non-existent-id/status');
+    const res = await authorizedRequest('/v1/errors/proj_test/non-existent-id/status');
     expect(res.status).toBe(404);
 
     const body = await res.json();
@@ -77,6 +78,7 @@ describe('GET /v1/errors/:projectId/:errorId/status', () => {
 describe('POST /v1/errors/:projectId/:errorId/resolve', () => {
   beforeEach(() => {
     createDatabase(':memory:');
+    configureTestAccess();
   });
 
   afterEach(() => {
@@ -87,7 +89,7 @@ describe('POST /v1/errors/:projectId/:errorId/resolve', () => {
     const error = makeProcessedError({ status: 'open' });
     dbStoreError(error);
 
-    const res = await app.request(`/v1/errors/proj_test/${error.id}/resolve`, {
+    const res = await authorizedRequest(`/v1/errors/proj_test/${error.id}/resolve`, {
       method: 'POST',
     });
     expect(res.status).toBe(200);
@@ -97,14 +99,14 @@ describe('POST /v1/errors/:projectId/:errorId/resolve', () => {
     expect(body.error_id).toBe(error.id);
 
     // Verify GET status now shows resolved
-    const statusRes = await app.request(`/v1/errors/proj_test/${error.id}/status`);
+    const statusRes = await authorizedRequest(`/v1/errors/proj_test/${error.id}/status`);
     expect(statusRes.status).toBe(200);
     const statusBody = await statusRes.json();
     expect(statusBody.status).toBe('resolved');
   });
 
   it('returns 404 when resolving an unknown error', async () => {
-    const res = await app.request('/v1/errors/proj_test/non-existent-id/resolve', {
+    const res = await authorizedRequest('/v1/errors/proj_test/non-existent-id/resolve', {
       method: 'POST',
     });
     expect(res.status).toBe(404);

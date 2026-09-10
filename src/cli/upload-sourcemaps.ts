@@ -1,3 +1,4 @@
+import { getApiAuthHeaders, monitoringAccessError } from '../config/api-auth.js';
 import * as fs from 'node:fs/promises';
 import { readFileSync, existsSync } from 'node:fs';
 import * as path from 'node:path';
@@ -132,9 +133,7 @@ export async function handleUploadSourcemaps(options: {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   };
-  if (config.licenseKey) {
-    headers['Authorization'] = `Bearer ${config.licenseKey}`;
-  }
+  Object.assign(headers, getApiAuthHeaders(config));
 
   // POST to API
   const url = `${apiEndpoint}/v1/sourcemaps/batch`;
@@ -142,6 +141,7 @@ export async function handleUploadSourcemaps(options: {
   try {
     response = await fetch(url, {
       method: 'POST',
+      signal: AbortSignal.timeout(30_000),
       headers,
       body: JSON.stringify({
         project_id: config.projectId,
@@ -156,7 +156,7 @@ export async function handleUploadSourcemaps(options: {
 
   if (!response.ok) {
     const text = await response.text();
-    console.error(chalk.red(`Upload failed (${response.status}): ${text}`));
+    console.error(chalk.red(monitoringAccessError(response.status) ?? `Upload failed (${response.status}): ${text}`));
     return;
   }
 

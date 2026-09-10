@@ -1,4 +1,5 @@
 import { loadConfig, getApiEndpoint } from '../../config/manager.js';
+import { getApiAuthHeaders, monitoringAccessError } from '../../config/api-auth.js';
 
 export interface VerifyResolutionParams {
   error_id: string;
@@ -10,6 +11,7 @@ export interface VerifyResolutionResult {
   last_occurrence?: string;
   hours_since_last?: number;
   confidence: number;
+  warning?: string;
 }
 
 export async function handleVerifyResolution(
@@ -29,19 +31,19 @@ export async function handleVerifyResolution(
 
   const apiEndpoint = getApiEndpoint(config);
   const url = new URL(
-    `/v1/errors/${config.projectId}/${error_id}/status`,
+    `/v1/errors/${encodeURIComponent(config.projectId)}/${encodeURIComponent(error_id)}/status`,
     apiEndpoint,
   );
 
   try {
     const response = await fetch(url.toString(), {
-      headers: {
-        ...(config.licenseKey ? { Authorization: `Bearer ${config.licenseKey}` } : {}),
-      },
+      headers: getApiAuthHeaders(config),
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!response.ok) {
       return {
+        warning: monitoringAccessError(response.status),
         error_id,
         status: 'unknown',
         confidence: 0,

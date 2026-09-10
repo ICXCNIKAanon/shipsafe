@@ -224,3 +224,7 @@ UNLICENSED -- proprietary software by ShipSafe.
 ---
 
 [shipsafe.org](https://shipsafe.org)
+
+### Access to production monitoring
+
+Monitoring reports and source-map uploads require a project credential registered by the API operator. Set `SHIPSAFE_API_TOKEN` in your CLI or MCP server environment; keep it out of browser snippets and repository files. Older clients can continue using an issued license key only when the operator explicitly registers its digest for that project. See the [monitoring API provisioning guide](packages/api/README.md) for the required server configuration and rollout. A public project ID and a format-valid license are not proof of access.

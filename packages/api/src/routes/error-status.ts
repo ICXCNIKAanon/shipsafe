@@ -1,11 +1,14 @@
 import { Hono } from 'hono';
+import { projectAccess } from '../middleware/project-access.js';
 import { dbGetErrors, dbResolveError } from '../db/error-repo.js';
 
 export const errorStatusRoutes = new Hono();
 
-errorStatusRoutes.get('/errors/:projectId/:errorId/status', (c) => {
+errorStatusRoutes.get('/errors/:projectId/:errorId/status', projectAccess, (c) => {
   const projectId = c.req.param('projectId');
+  if (!projectId) return c.json({ error: 'A project ID is required.' }, 400);
   const errorId = c.req.param('errorId');
+  if (!errorId) return c.json({ error: 'An error ID is required.' }, 400);
 
   const allErrors = dbGetErrors(projectId, { status: 'all' });
   const error = allErrors.find((e) => e.id === errorId);
@@ -30,10 +33,13 @@ errorStatusRoutes.get('/errors/:projectId/:errorId/status', (c) => {
   });
 });
 
-errorStatusRoutes.post('/errors/:projectId/:errorId/resolve', (c) => {
+errorStatusRoutes.post('/errors/:projectId/:errorId/resolve', projectAccess, (c) => {
   const errorId = c.req.param('errorId');
+  if (!errorId) return c.json({ error: 'An error ID is required.' }, 400);
 
-  const resolved = dbResolveError(errorId);
+  const projectId = c.req.param('projectId');
+  if (!projectId) return c.json({ error: 'A project ID is required.' }, 400);
+  const resolved = dbResolveError(projectId, errorId);
 
   if (!resolved) {
     return c.json({ error: 'Error not found' }, 404);

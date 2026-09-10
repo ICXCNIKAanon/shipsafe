@@ -1,4 +1,5 @@
 import { loadConfig, getApiEndpoint } from '../../config/manager.js';
+import { getApiAuthHeaders, monitoringAccessError } from '../../config/api-auth.js';
 
 export interface ProductionErrorsParams {
   severity?: 'all' | 'critical' | 'high' | 'medium' | 'low';
@@ -42,22 +43,21 @@ export async function handleProductionErrors(
   const severity = params.severity ?? 'all';
   const status = params.status ?? 'open';
 
-  const url = new URL(`/v1/errors/${config.projectId}`, apiEndpoint);
+  const url = new URL(`/v1/errors/${encodeURIComponent(config.projectId)}`, apiEndpoint);
   url.searchParams.set('severity', severity);
   url.searchParams.set('status', status);
 
   try {
     const response = await fetch(url.toString(), {
-      headers: {
-        ...(config.licenseKey ? { Authorization: `Bearer ${config.licenseKey}` } : {}),
-      },
+      headers: getApiAuthHeaders(config),
+      signal: AbortSignal.timeout(15_000),
     });
 
     if (!response.ok) {
       return {
         errors: [],
         total: 0,
-        warning: `API returned ${response.status}: ${response.statusText}`,
+        warning: monitoringAccessError(response.status) ?? `API returned ${response.status}: ${response.statusText}`,
       };
     }
 

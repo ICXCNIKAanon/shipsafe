@@ -1,4 +1,6 @@
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { projectAccess } from '../middleware/project-access.js';
 import {
   dbStoreSourceMap,
 } from '../db/sourcemap-repo.js';
@@ -16,7 +18,7 @@ function isValidFilePath(p: string): boolean {
 
 export const sourcemapRoutes = new Hono();
 
-sourcemapRoutes.post('/sourcemaps', async (c) => {
+sourcemapRoutes.post('/sourcemaps', bodyLimit({ maxSize: 11 * 1024 * 1024 }), projectAccess, async (c) => {
   let body: {
     project_id?: string;
     release?: string;
@@ -30,7 +32,10 @@ sourcemapRoutes.post('/sourcemaps', async (c) => {
     return c.json({ error: 'Invalid JSON body' }, 400);
   }
 
-  if (!body.project_id || !body.release || !body.file_path || !body.source_map) {
+  if (!body || typeof body.project_id !== 'string' || !body.project_id ||
+      typeof body.release !== 'string' || !body.release ||
+      typeof body.file_path !== 'string' || !body.file_path ||
+      typeof body.source_map !== 'string' || !body.source_map) {
     return c.json({ error: 'Missing required fields: project_id, release, file_path, source_map' }, 400);
   }
 
@@ -38,7 +43,7 @@ sourcemapRoutes.post('/sourcemaps', async (c) => {
     return c.json({ error: 'Invalid file_path. Must be relative and contain no traversal sequences.' }, 400);
   }
 
-  if (body.source_map.length > MAX_SOURCE_MAP_BYTES) {
+  if (Buffer.byteLength(body.source_map, 'utf8') > MAX_SOURCE_MAP_BYTES) {
     return c.json({ error: `Source map exceeds maximum size of ${MAX_SOURCE_MAP_BYTES} bytes.` }, 400);
   }
 
@@ -54,7 +59,7 @@ sourcemapRoutes.post('/sourcemaps', async (c) => {
   );
 });
 
-sourcemapRoutes.post('/sourcemaps/batch', async (c) => {
+sourcemapRoutes.post('/sourcemaps/batch', bodyLimit({ maxSize: 11 * 1024 * 1024 }), projectAccess, async (c) => {
   let body: {
     project_id?: string;
     release?: string;
@@ -67,7 +72,8 @@ sourcemapRoutes.post('/sourcemaps/batch', async (c) => {
     return c.json({ error: 'Invalid JSON body' }, 400);
   }
 
-  if (!body.project_id || !body.release || !body.source_maps) {
+  if (!body || typeof body.project_id !== 'string' || !body.project_id ||
+      typeof body.release !== 'string' || !body.release || !body.source_maps) {
     return c.json({ error: 'Missing required fields: project_id, release, source_maps' }, 400);
   }
 
@@ -80,12 +86,19 @@ sourcemapRoutes.post('/sourcemaps/batch', async (c) => {
   }
 
   for (const entry of body.source_maps) {
+    if (!entry || typeof entry !== 'object' || typeof entry.source_map !== 'string' || !entry.source_map) {
+      return c.json({ error: 'Each source map must contain a file_path and source_map string.' }, 400);
+    }
     if (!isValidFilePath(entry.file_path)) {
       return c.json({ error: `Invalid file_path: "${entry.file_path}". Must be relative and contain no traversal sequences.` }, 400);
     }
-    if (entry.source_map.length > MAX_SOURCE_MAP_BYTES) {
+    if (Buffer.byteLength(entry.source_map, 'utf8') > MAX_SOURCE_MAP_BYTES) {
       return c.json({ error: `Source map "${entry.file_path}" exceeds maximum size.` }, 400);
     }
+  }
+
+  // Validate the entire batch before changing stored maps.
+  for (const entry of body.source_maps) {
     dbStoreSourceMap(body.project_id, body.release, entry.file_path, entry.source_map);
   }
 

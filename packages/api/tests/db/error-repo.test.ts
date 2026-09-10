@@ -130,7 +130,7 @@ describe('dbGetErrors', () => {
 describe('dbResolveError', () => {
   it('resolves an error', () => {
     dbStoreError(makeError({ id: 'err-1', status: 'open' }));
-    const result = dbResolveError('err-1');
+    const result = dbResolveError('proj-1', 'err-1');
     expect(result).toBe(true);
     const errors = dbGetErrors('proj-1', { status: 'resolved' });
     expect(errors).toHaveLength(1);
@@ -138,7 +138,7 @@ describe('dbResolveError', () => {
   });
 
   it('returns false when resolving unknown error', () => {
-    const result = dbResolveError('nonexistent-id');
+    const result = dbResolveError('proj-1', 'nonexistent-id');
     expect(result).toBe(false);
   });
 });
